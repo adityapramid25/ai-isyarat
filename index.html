@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Isyarat.AI - Deteksi & Terjemah Bahasa Isyarat Real-Time</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Background Glow Effects -->
+  <div class="glow-bg glow-bg-1"></div>
+  <div class="glow-bg glow-bg-2"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <div class="logo-icon">
+          <i data-lucide="sparkles"></i>
+        </div>
+        <div class="logo-text">
+          <h1>Isyarat<span>.AI</span></h1>
+          <p>Real-Time Sign Language Translator</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <div id="system-status-badge" class="status-badge status-loading">
+          <span class="status-dot animate-pulse"></span>
+          <span id="system-status-text">Memuat Model AI...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="app-main-grid">
+      
+      <!-- Left Column: Camera and Feed -->
+      <section class="grid-column left-column">
+        <div class="card camera-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="video" class="icon-primary"></i>
+              <h2>Webcam Feed</h2>
+            </div>
+            <div class="badge-overlay-status" id="hand-detect-badge">
+              Tidak Ada Tangan
+            </div>
+          </div>
+          
+          <div class="viewfinder-container">
+            <!-- Hidden Video for Processing -->
+            <video id="webcam-video" autoplay playsinline muted></video>
+            
+            <!-- Main Canvas for Rendering -->
+            <canvas id="output-canvas"></canvas>
+            
+            <!-- Loading/State Overlay -->
+            <div id="camera-placeholder" class="viewfinder-placeholder">
+              <div class="placeholder-icon-wrap">
+                <i data-lucide="video-off"></i>
+              </div>
+              <h3>Kamera Nonaktif</h3>
+              <p>Aktifkan kamera menggunakan tombol di bawah untuk memulai deteksi real-time.</p>
+            </div>
+            
+            <!-- Large Floating Output overlay -->
+            <div id="floating-gesture-overlay" class="floating-gesture-overlay hidden">
+              <div class="gesture-char" id="overlay-gesture-char">-</div>
+              <div class="gesture-label">Gestur Terdeteksi</div>
+            </div>
+
+            <!-- Hold Progress Ring/Bar on Canvas -->
+            <div id="canvas-progress-bar-container" class="canvas-progress-container hidden">
+              <div class="canvas-progress-label">Menyimpan...</div>
+              <div class="canvas-progress-track">
+                <div id="canvas-progress-fill" class="canvas-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Camera Actions Bar -->
+          <div class="camera-actions">
+            <button id="btn-toggle-camera" class="btn btn-primary" disabled>
+              <i data-lucide="video"></i>
+              <span>Mulai Kamera</span>
+            </button>
+            <button id="btn-switch-camera" class="btn btn-secondary" disabled>
+              <i data-lucide="refresh-cw"></i>
+              <span>Ganti Kamera</span>
+            </button>
+            <button id="btn-toggle-overlay" class="btn btn-secondary active">
+              <i data-lucide="info"></i>
+              <span>Skelet (On)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Selector -->
+        <div class="card mode-card">
+          <div class="mode-selector">
+            <button id="mode-letter" class="mode-btn active">
+              <i data-lucide="case-sensitive"></i>
+              <div class="mode-btn-text">
+                <h3>Mode Abjad</h3>
+                <p>Eja kata huruf demi huruf (A-Z)</p>
+              </div>
+            </button>
+            <button id="mode-word" class="mode-btn">
+              <i data-lucide="message-square-text"></i>
+              <div class="mode-btn-text">
+                <h3>Mode Kata</h3>
+                <p>Terjemahkan gestur kata (Halo, dll)</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Control Panel & Output -->
+      <section class="grid-column right-column">
+        
+        <!-- Translation Result Card -->
+        <div class="card translation-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="message-square" class="icon-primary"></i>
+              <h2>Hasil Terjemahan</h2>
+            </div>
+            <div class="text-actions">
+              <button id="btn-speak-now" class="btn-icon" title="Putar Suara">
+                <i data-lucide="volume-2"></i>
+              </button>
+              <button id="btn-clear-text" class="btn-icon" title="Hapus Semua">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="translation-output-container">
+            <!-- Large Realtime Character State -->
+            <div class="realtime-gesture-panel">
+              <div class="label">Gestur Saat Ini:</div>
+              <div class="display-row">
+                <span id="current-char" class="current-char-display">-</span>
+                <div class="current-char-info">
+                  <span id="current-char-name">Mencari tangan...</span>
+                  <div class="hold-indicator-bar">
+                    <div id="hold-progress-fill" class="hold-progress-fill"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Accumulated Text Area -->
+            <div class="accumulated-text-panel">
+              <div class="label">Kalimat Terjemahan:</div>
+              <textarea id="accumulated-text" placeholder="Hasil terjemahan kalimat bahasa isyarat Anda akan muncul di sini..." readonly></textarea>
+              <div class="sentence-quick-actions">
+                <button id="btn-space" class="btn btn-sm btn-secondary">
+                  <i data-lucide="space"></i>
+                  <span>Spasi</span>
+                </button>
+                <button id="btn-backspace" class="btn btn-sm btn-secondary">
+                  <i data-lucide="delete"></i>
+                  <span>Hapus Huruf</span>
+                </button>
+                <button id="btn-copy-text" class="btn btn-sm btn-secondary">
+                  <i data-lucide="copy"></i>
+                  <span>Salin</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Voice Settings Card -->
+        <div class="card voice-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="settings" class="icon-primary"></i>
+              <h2>Pengaturan Suara (TTS)</h2>
+            </div>
+            <div class="toggle-container">
+              <span class="toggle-label">Auto Speak</span>
+              <label class="switch">
+                <input type="checkbox" id="toggle-auto-speak" checked>
+                <span class="slider round"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="voice-settings-grid">
+            <div class="setting-item">
+              <div class="setting-label-row">
+                <label for="select-voice">Jenis Suara (Bahasa)</label>
+                <span class="setting-value" id="selected-voice-lang">id-ID</span>
+              </div>
+              <select id="select-voice" class="custom-select">
+                <option value="">Memuat daftar suara...</option>
+              </select>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-label-row">
+                <label for="slider-rate">Kecepatan Bicara (Rate)</label>
+                <span class="setting-value" id="val-rate">1.0x</span>
+              </div>
+              <input type="range" id="slider-rate" min="0.5" max="2.0" step="0.1" value="1.0" class="custom-slider">
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-label-row">
+                <label for="slider-pitch">Nada Suara (Pitch)</label>
+                <span class="setting-value" id="val-pitch">1.0</span>
+              </div>
+              <input type="range" id="slider-pitch" min="0.5" max="2.0" step="0.1" value="1.0" class="custom-slider">
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Cheat Sheet / Manual -->
+        <div class="card guide-card">
+          <details class="guide-details" open>
+            <summary class="guide-summary">
+              <div class="card-title-group">
+                <i data-lucide="help-circle" class="icon-primary"></i>
+                <h2>Panduan Gestur Isyarat</h2>
+              </div>
+              <i data-lucide="chevron-down" class="chevron-icon"></i>
+            </summary>
+            
+            <div class="guide-content">
+              <p class="guide-intro">
+                Posisikan tangan Anda dengan tegak di depan kamera. Tahan posisi tangan selama <strong>1.2 detik</strong> hingga progress bar penuh untuk memasukkan karakter/kata.
+              </p>
+              
+              <div class="guide-tabs">
+                <div class="tab-content" id="tab-letters-guide">
+                  <div class="gesture-grid">
+                    <div class="gesture-item">
+                      <div class="gesture-code">A</div>
+                      <div class="gesture-desc">Mengepal, Jempol di sisi luar telunjuk</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">B</div>
+                      <div class="gesture-desc">Tangan rata terbuka, Jempol melipat di telapak</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">D</div>
+                      <div class="gesture-desc">Hanya Telunjuk tegak lurus ke atas</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">I</div>
+                      <div class="gesture-desc">Hanya Kelingking tegak lurus ke atas</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">L</div>
+                      <div class="gesture-desc">Telunjuk & Jempol tegak membentuk huruf L</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">U</div>
+                      <div class="gesture-desc">Telunjuk & Tengah rapat tegak lurus</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">V</div>
+                      <div class="gesture-desc">Jari Telunjuk & Tengah membentuk huruf V (Peace)</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">W</div>
+                      <div class="gesture-desc">Telunjuk, Tengah, Manis terbuka menyebar</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">Y</div>
+                      <div class="gesture-desc">Jempol & Kelingking terbuka (Shaka Sign)</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tab-content hidden" id="tab-words-guide">
+                  <div class="gesture-grid">
+                    <div class="gesture-item">
+                      <div class="gesture-code">HALO</div>
+                      <div class="gesture-desc">Lambaikan tangan terbuka penuh (Flat Hand)</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">YA</div>
+                      <div class="gesture-desc">Goyangkan kepalan tangan (A) ke atas-bawah</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">TIDAK</div>
+                      <div class="gesture-desc">Goyangkan jari telunjuk (D) ke kanan-kiri</div>
+                    </div>
+                    <div class="gesture-item">
+                      <div class="gesture-code">TERIMA KASIH</div>
+                      <div class="gesture-desc">Tangan terbuka dekat wajah lalu didorong maju</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>&copy; 2026 Isyarat.AI. Dibuat dengan presisi untuk aksesibilitas tanpa batas.</p>
+    </footer>
+  </div>
+
+  <!-- Custom Script (Module) -->
+  <script type="module" src="script.js"></script>
+</body>
+</html>
